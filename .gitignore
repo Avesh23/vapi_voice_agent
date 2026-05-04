@@ -1,0 +1,30 @@
+# Environment Variables (SENSITIVE - DO NOT COMMIT)
+.env
+
+# Virtual Environment
+venv/
+.venv/
+env/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Databases
+*.db
+*.sqlite3
+
+# Alembic
+# (We keep the alembic/ folder, but sometimes local logs or temp files are ignored)
+alembic/versions/__pycache__/
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,27 +1,36 @@
-# 🏥 VAPI Voice Agent — Hospital Appointment System
+# 🏥 VAPI Voice Agent — Production-Ready Hospital Appointment System
 
-An AI-powered voice agent backend for managing hospital appointments, built with **FastAPI**, **SQLAlchemy**, and **Streamlit**. Designed to integrate with [VAPI](https://vapi.ai/) for conversational voice interactions, enabling patients to schedule, cancel, and list appointments via natural language.
+A high-performance, secure, AI-powered voice agent backend for managing hospital appointments. This system is built with **FastAPI**, **PostgreSQL**, and **SQLAlchemy**, and is fully integrated with **Twilio SMS** for automated patient notifications.
 
----
-
-## ✨ Features
-
-- **Schedule Appointments** — Book a new appointment with patient name, reason, and preferred time.
-- **Cancel Appointments** — Cancel all appointments for a patient on a given date.
-- **List Appointments** — View all active (non-canceled) appointments for a specific date.
-- **Streamlit Dashboard** — A simple web UI for testing the API endpoints.
-- **SQLite Database** — Lightweight, file-based persistence with zero configuration.
+Designed to serve as a robust tool-provider for [VAPI](https://vapi.ai/), it enables patients to schedule, cancel, and discover available time slots via natural language calls.
 
 ---
 
-## 🏗️ Project Structure
+## ✨ Production Features
+
+- **🔐 API Security** — Every endpoint is protected by an `X-API-KEY` header to prevent unauthorized access.
+- **📱 Automatic SMS Confirmations** — Automated confirmation texts sent via **Twilio** including unique Patient IDs.
+- **🆔 Patient MRN System** — Intelligent patient recognition using 10-digit phone numbers, assigning a permanent **Medical Record Number (MRN)**.
+- **🕒 Smart Scheduling Logic** — Advanced validation for:
+    - **Office Hours:** 9:00 AM – 6:00 PM.
+    - **Lunch Break:** 1:00 PM – 2:00 PM (Blocked).
+    - **Holidays:** Sundays (Closed).
+    - **No Past Bookings:** Prevents scheduling for times that have already passed.
+    - **No Double-Bookings:** Automated overlap detection for 30-minute slots.
+- **🐘 PostgreSQL & Migrations** — Production-grade data storage with **Alembic** version control for database schema changes.
+- **🔍 Availability Discovery** — Specialized tool for VAPI to proactively find and offer free 30-minute slots.
+
+---
+
+## 🏗️ Project Architecture
 
 ```
-├── backend.py          # FastAPI server with appointment endpoints
-├── database.py         # SQLAlchemy models, engine, and session management
-├── dummy_frontend.py   # Streamlit dashboard for testing
-├── db_demo.py          # Utility script for raw SQL queries against the DB
-├── pyproject.toml      # Project metadata and dependencies
+├── alembic/            # Database migration scripts and configuration
+├── backend.py          # Secure FastAPI server with smart logic
+├── database.py         # PostgreSQL models and connection management
+├── dummy_frontend.py   # Admin Dashboard (Streamlit)
+├── .env                # Sensitive environment variables (Secret)
+├── alembic.ini         # Alembic configuration
 └── README.md
 ```
 
@@ -30,47 +39,49 @@ An AI-powered voice agent backend for managing hospital appointments, built with
 ## 📋 Prerequisites
 
 - **Python 3.11+**
-- [uv](https://docs.astral.sh/uv/) (recommended) or pip
+- **PostgreSQL** installed and running.
+- **Twilio Account** (Account SID, Auth Token, and a Phone Number).
 
 ---
 
 ## 🚀 Getting Started
 
-### 1. Clone the repository
+### 1. Setup Environment
+Create a `.env` file in the root directory and add the following:
 
-```bash
-git clone <repo-url>
-cd vapi-voice-agent
+```env
+# Security
+API_KEY=your_secret_key_here
+
+# Database
+DATABASE_URL=postgresql://user:password@localhost:5432/hospital_db
+
+# Twilio
+Account_SID=your_twilio_sid
+Auth_Token=your_twilio_token
+Phone_Number=your_twilio_phone_number
+
+# Server
+HOST=127.0.0.1
+PORT=4444
 ```
 
-### 2. Create a virtual environment & install dependencies
-
-Using **uv** (recommended):
-
+### 2. Install Dependencies & Run Migrations
 ```bash
-uv venv
-source .venv/bin/activate
-uv sync
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt  # (or install fastapi, sqlalchemy, psycopg2-binary, twilio, python-dotenv, alembic, streamlit)
+
+# Run migrations to build the PostgreSQL schema
+alembic upgrade head
 ```
 
-Or using **pip**:
-
+### 3. Start the Backend
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install fastapi sqlalchemy streamlit uvicorn
+.\venv\Scripts\python.exe backend.py
 ```
 
-### 3. Start the backend server
-
-```bash
-python backend.py
-```
-
-The API will be available at **http://127.0.0.1:4444**.
-
-### 4. (Optional) Launch the Streamlit dashboard
-
+### 4. Admin Dashboard
 ```bash
 streamlit run dummy_frontend.py
 ```
@@ -79,99 +90,30 @@ streamlit run dummy_frontend.py
 
 ## 📡 API Endpoints
 
-All endpoints accept JSON payloads via **POST**.
+**Security Note:** All requests MUST include the header `X-API-KEY`.
 
-### Schedule an Appointment
+### Discover Availability
+`POST /get_available_slots/`
+*Used by VAPI to find free times.*
+- **Payload:** `{"date": "2026-05-01"}`
+- **Returns:** List of free 30-minute slots (e.g., `["9:00 AM", "10:30 AM"]`).
 
-```
-POST /schedule_appointment/
-```
+### Schedule Appointment
+`POST /schedule_appointment/`
+- **Payload:** `{"patient_name": "Avesh", "phone_number": "9876543210", "reason": "Checkup", "start_time": "2026-05-01T10:00:00"}`
+- **Logic:** Adds `+91` to phone, checks for overlaps/holidays/breaks, creates Patient ID (MRN), and sends Twilio SMS.
 
-| Field          | Type     | Description                    |
-| -------------- | -------- | ------------------------------ |
-| `patient_name` | `string` | Name of the patient            |
-| `reason`       | `string` | Reason for the appointment     |
-| `start_time`   | `string` | ISO 8601 datetime (e.g. `2026-02-20T09:00:00`) |
-
-**Example:**
-
-```json
-{
-  "patient_name": "Hassan",
-  "reason": "Annual checkup",
-  "start_time": "2026-02-20T09:00:00"
-}
-```
+### Cancel Appointment
+`POST /cancel_appointment/`
+- **Payload:** `{"patient_mrn": "P-1", "date": "2026-05-01"}`
+- **Security:** Uses the unique MRN sent to the patient via SMS.
 
 ---
 
-### Cancel Appointments
+## 🔌 VAPI Tool Configuration
+Configure your VAPI assistant with the following tools pointing to your ngrok URL:
+1. `schedule_appointment`
+2. `cancel_appointment`
+3. `get_available_slots`
 
-```
-POST /cancel_appointment/
-```
-
-| Field          | Type     | Description                          |
-| -------------- | -------- | ------------------------------------ |
-| `patient_name` | `string` | Name of the patient                  |
-| `date`         | `string` | Date to cancel appointments for (ISO 8601, e.g. `2026-02-20`) |
-
----
-
-### List Appointments
-
-```
-POST /list_appointments/
-```
-
-| Field  | Type     | Description                        |
-| ------ | -------- | ---------------------------------- |
-| `date` | `string` | Date to list appointments for (ISO 8601, e.g. `2026-02-20`) |
-
----
-
-## 🗄️ Database
-
-The project uses **SQLite** via SQLAlchemy. The database file (`appointments_db.db`) is created automatically on first run.
-
-### Appointment Schema
-
-| Column         | Type       | Description                 |
-| -------------- | ---------- | --------------------------- |
-| `id`           | Integer    | Primary key (auto-increment)|
-| `patient_name` | String     | Patient's name              |
-| `reason`       | String     | Reason for visit (optional) |
-| `start_time`   | DateTime   | Appointment date & time     |
-| `canceled`     | Boolean    | Cancellation status         |
-| `created_at`   | DateTime   | Record creation timestamp   |
-
-### Running raw queries
-
-Use the `db_demo.py` utility to inspect the database directly:
-
-```bash
-python db_demo.py
-```
-
----
-
-## 🔌 VAPI Integration
-
-This backend is designed to serve as a tool/function provider for a **VAPI voice agent**. Point your VAPI assistant's server URL to the running backend and configure the three tool functions (`schedule_appointment`, `cancel_appointment`, `list_appointments`) to enable voice-driven appointment management.
-
----
-
-## 📦 Dependencies
-
-| Package     | Purpose                        |
-| ----------- | ------------------------------ |
-| FastAPI     | Web framework for the REST API |
-| SQLAlchemy  | ORM and database toolkit       |
-| Uvicorn     | ASGI server                    |
-| Streamlit   | Testing dashboard UI           |
-
----
-
-## 📄 License
-
-This project is for educational and demonstration purposes.
+**Important:** Add the `X-API-KEY` header to every tool configuration in the VAPI dashboard.
